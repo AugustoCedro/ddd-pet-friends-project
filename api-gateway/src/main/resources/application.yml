@@ -1,0 +1,35 @@
+server:
+  port: 9999
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: pedido-service
+              uri: lb://PEDIDO-SERVICE
+              predicates:
+                - Path=/pedidos/**
+
+            - id: almoxarifado-service
+              uri: lb://ALMOXARIFADO-SERVICE
+              predicates:
+                - Path=/estoque/**
+
+            - id: transporte-service
+              uri: lb://TRANSPORTE-SERVICE
+              predicates:
+                - Path=/entregas/**
+
+
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://discovery-server:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    instance-id: ${spring.application.name}:${random.value}

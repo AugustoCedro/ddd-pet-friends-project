@@ -1,0 +1,123 @@
+services:
+  # EUREKA
+  discovery-server:
+    build: ../discovery-server
+    container_name: discovery-server
+
+    ports:
+      - "8761:8761"
+
+    networks:
+      - ddd-network
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # GATEWAY
+  api-gateway:
+    build: ../api-gateway
+    container_name: api-gateway
+
+    ports:
+      - "9999:9999"
+
+    networks:
+      - ddd-network
+
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+
+  almoxarifado-service:
+    build: ../almoxarifado-service
+    container_name: almoxarifado-service
+
+    networks:
+      - ddd-network
+
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+
+  transporte-service:
+    build: ../transporte-service
+    container_name: transporte-service
+
+    networks:
+      - ddd-network
+
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+
+  pedido-service:
+    build: ../pedido-service
+    container_name: pedido-service
+
+    networks:
+      - ddd-network
+
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+  # KAFKA
+  kafka:
+    image: apache/kafka:4.1.0
+    container_name: icimento-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://0.0.0.0:9092,CONTROLLER://kafka:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    volumes:
+      - icimento-kafka-data:/var/lib/kafka/data
+    networks:
+      - ddd-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: icimento-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: icimento-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    networks:
+      - ddd-network
+
+volumes:
+  icimento-kafka-data:
+
+networks:
+  ddd-network:
